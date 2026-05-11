@@ -1,10 +1,17 @@
 # willa-game
 
-A web game built with [Phaser 3](https://phaser.io/) and TypeScript, bundled
-with Vite, with assets processed by [AssetPack](https://pixijs.io/assetpack/).
+A cozy plant-tending game by Willa and Ian. The tiniest version of The Sims,
+in a windowsill: water seeds, watch plants grow, sell what they make, buy
+more seeds, slowly build up a little garden in one warm window.
 
-This is a starter project — the current "game" is a yellow square bouncing
-inside the play area. Replace it with real gameplay.
+Built with [Phaser 3](https://phaser.io/) and TypeScript, bundled with Vite,
+with assets processed by [AssetPack](https://pixijs.io/assetpack/).
+
+See [`docs/design.md`](docs/design.md) for the design document.
+
+**Current slice:** one pot, one seed, a watering can. Drag the can over the
+pot to water; the plant grows through five visual stages and blooms a
+flower when it's full. No assets yet — everything is drawn procedurally.
 
 ## Requirements
 
@@ -26,14 +33,17 @@ Vite serves the game on http://localhost:5173 and reloads on file changes.
 willa-game/
 ├── index.html              Entry HTML, mounts the game canvas into #game
 ├── src/
-│   ├── main.ts             Phaser.Game bootstrap
-│   ├── config.ts           Shared game constants (size, colors)
+│   ├── main.ts                 Phaser.Game bootstrap
+│   ├── config.ts               Shared game constants (size, colors)
 │   ├── scenes/
-│   │   ├── BootScene.ts    Loads global assets, then starts GameScene
-│   │   └── GameScene.ts    The placeholder gameplay scene
-│   └── physics/
-│       ├── bounce.ts       Pure-function physics (testable without canvas)
-│       └── bounce.test.ts  Vitest unit tests for the above
+│   │   ├── BootScene.ts        Loads global assets, then starts the game
+│   │   ├── WindowsillScene.ts  The (current) main gameplay scene
+│   │   └── draw.ts             Procedural drawing helpers (no assets needed)
+│   └── plant/
+│       ├── plant.ts            Pure plant-state logic (testable without canvas)
+│       └── plant.test.ts       Vitest unit tests for the above
+├── docs/
+│   └── design.md           Game design document
 ├── raw-assets/             Source assets (input to AssetPack)
 ├── public/assets/          AssetPack output (gitignored, served at /assets/)
 ├── .assetpack.js           AssetPack pipeline config
@@ -42,11 +52,12 @@ willa-game/
 └── vitest.config.ts        Test runner config
 ```
 
-### Why split `physics/` out of `scenes/`?
+### Why split `plant/` out of `scenes/`?
 
 Phaser scenes need a browser canvas, which makes them awkward to unit-test.
-Pure functions like `bounceVelocity` can be tested in plain Node without any
-DOM/canvas mocking. Push gameplay logic into pure helpers when you can.
+Pure functions like `tickPlant` can be tested in plain Node without any
+DOM/canvas mocking. Push gameplay logic into pure helpers when you can —
+that's where the actual rules of the game live.
 
 ## Scripts
 
@@ -103,7 +114,7 @@ Run `npm run lint` to check; `npm run lint:fix` to autofix.
 [Vitest](https://vitest.dev/) runs in a Node environment by default. Tests
 live next to the code as `*.test.ts`. Phaser scene code is generally not
 unit-tested directly — extract pure logic into separate modules and test
-those (see `src/physics/bounce.test.ts`).
+those (see `src/plant/plant.test.ts`).
 
 ```bash
 npm test           # one-shot

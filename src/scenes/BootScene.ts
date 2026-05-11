@@ -2,8 +2,8 @@ import Phaser from "phaser";
 
 /**
  * BootScene loads any global assets needed before the game starts.
- * Right now it's a placeholder that immediately transitions to GameScene.
- * Add `this.load.*` calls here once AssetPack outputs are wired up.
+ * Right now there's nothing to load — it transitions straight to the
+ * windowsill scene. Add `this.load.*` calls here once we have real art.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -16,6 +16,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start("GameScene");
+    this.scene.start("WindowsillScene");
   }
 }

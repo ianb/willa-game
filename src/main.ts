@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { GAME_CONFIG } from "./config.ts";
 import { BootScene } from "./scenes/BootScene.ts";
-import { GameScene } from "./scenes/GameScene.ts";
+import { WindowsillScene } from "./scenes/WindowsillScene.ts";
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -13,7 +13,7 @@ const config: Phaser.Types.Core.GameConfig = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, WindowsillScene],
 };
 
 new Phaser.Game(config);
