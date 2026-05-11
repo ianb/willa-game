@@ -5,6 +5,7 @@
   "description": "A web game built with Phaser and TypeScript",
   "type": "module",
   "scripts": {
+    "art": "tsx tools/process-drawing.ts",
     "assets": "assetpack",
     "assets:watch": "assetpack --watch",
     "dev": "npm run assets && vite",
@@ -28,6 +29,8 @@
     "eslint": "^9.17.0",
     "husky": "^9.1.7",
     "lint-staged": "^15.2.11",
+    "sharp": "^0.34.5",
+    "tsx": "^4.21.0",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0",
     "vite": "^6.0.5",

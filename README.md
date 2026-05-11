@@ -44,8 +44,12 @@ willa-game/
 │       └── plant.test.ts       Vitest unit tests for the above
 ├── docs/
 │   └── design.md           Game design document
-├── raw-assets/             Source assets (input to AssetPack)
+├── art-source/             Original photos of paper drawings (input to npm run art)
+├── raw-assets/             Cleaned PNG sprites (input to AssetPack)
 ├── public/assets/          AssetPack output (gitignored, served at /assets/)
+├── tools/
+│   ├── process-drawing.ts      Paper-photo → clean-PNG pipeline
+│   └── process-drawing.test.ts Vitest tests for the pure logic
 ├── .assetpack.js           AssetPack pipeline config
 ├── eslint.config.mjs       Flat-config ESLint rules
 ├── vite.config.ts          Vite/build config
@@ -66,6 +70,7 @@ that's where the actual rules of the game live.
 | `npm run dev` | Process assets once, then start the Vite dev server |
 | `npm run build` | Process assets, typecheck, then produce a `dist/` build |
 | `npm run preview` | Serve the production build locally |
+| `npm run art` | Turn photos in `art-source/` into clean PNGs in `raw-assets/sprites/` |
 | `npm run assets` | Run AssetPack one-shot |
 | `npm run assets:watch` | Watch `raw-assets/` and re-process on change |
 | `npm run typecheck` | `tsc --noEmit` |
@@ -74,17 +79,60 @@ that's where the actual rules of the game live.
 | `npm test` | Run Vitest once |
 | `npm run test:watch` | Run Vitest in watch mode |
 
-## Assets (AssetPack)
+## Assets
 
-AssetPack reads source assets from `raw-assets/` and writes processed output to
-`public/assets/`, which Vite serves at `/assets/`. The output folder is
-gitignored — it is regenerated on every dev/build run.
+There are two stages between "I drew a thing on paper" and "Phaser is
+rendering it." A bespoke pipeline (`npm run art`) turns photos of paper
+drawings into clean PNGs. AssetPack then bundles those PNGs into
+`public/assets/` for the dev server.
 
-Drop a file in `raw-assets/` (e.g. `raw-assets/sprites/hero.png`) and load it
-in a scene as `assets/sprites/hero.png`:
+### Art pipeline — paper to sprite (`npm run art`)
+
+The workflow:
+
+1. Draw a sprite on blank white paper, one drawing per page. Pen or
+   sharpie works best (high contrast). Pencil is OK but thin lines may
+   come out faint.
+2. Photograph it from roughly directly above, in even light, with the
+   paper filling the frame. iPhone defaults (HEIC) work fine.
+3. Drop the photo into `art-source/`.
+4. Run `npm run art`.
+
+The script writes a transparent-background PNG to `raw-assets/sprites/`,
+named after the input (`art-source/cat.heic` → `raw-assets/sprites/cat.png`).
+AssetPack then picks it up on the next `npm run dev` or `npm run build`.
+
+```bash
+npm run art                        # process everything in art-source/
+npm run art -- path/to/photo.jpg   # process a single file
+npm run art -- --force             # reprocess even if the output is fresh
+npm run art -- --low 0.06 --high 0.35  # tune the keying thresholds
+```
+
+Up-to-date outputs are skipped; pass `--force` to re-run.
+
+**Knobs:**
+
+| Flag | Default | What it does |
+| --- | --- | --- |
+| `--low <0..1>` | `0.08` | Below this much "darker than white" → fully transparent. Raise to ignore more paper noise; lower to keep faint pencil strokes. |
+| `--high <0..1>` | `0.3` | Above this much darker → fully opaque. Lower to make lighter strokes solid. |
+| `--padding <px>` | `8` | Transparent margin around the cropped sprite. |
+| `--out <dir>` | `raw-assets/sprites` | Output directory. |
+
+The pure logic (alpha keying, despeckle, bounds finding) lives in
+`tools/process-drawing.ts` and is unit-tested separately from sharp I/O.
+
+### AssetPack (`npm run assets`)
+
+AssetPack reads source assets from `raw-assets/` and writes processed
+output to `public/assets/`, which Vite serves at `/assets/`. The output
+folder is gitignored — it is regenerated on every dev/build run.
+
+Load a sprite in a scene by its path under `raw-assets/`:
 
 ```ts
-this.load.image("hero", "assets/sprites/hero.png");
+this.load.image("cat", "assets/sprites/cat.png");
 ```
 
 Add pipes to `.assetpack.js` (compression, mipmaps, spritesheets, audio
