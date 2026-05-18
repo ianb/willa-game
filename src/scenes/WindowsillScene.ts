@@ -35,11 +35,13 @@ const POUR_DISTANCE = 110;
 const POUR_TILT = -0.35; // radians; negative tips the spout downward
 const TILT_LERP = 0.18; // 0..1 — higher = snappier tilt response
 
+// Vertical water-level bar inscribed on the front of the pot. It fills
+// from the bottom up as the plant progresses through its current stage.
 const BAR = {
   x: POT.centerX,
-  y: 525,
-  w: 90,
-  h: 6,
+  bottomY: 475, // just above the pot's bottom edge
+  w: 14,
+  h: 48, // fits inside the pot body (rim ends at y=420, bottom at y=480)
 } as const;
 
 export class WindowsillScene extends Phaser.Scene {
@@ -62,8 +64,8 @@ export class WindowsillScene extends Phaser.Scene {
     this.drawWindowAndSill();
     this.createDroplets(); // behind the pot — water disappears into it
     this.drawPotGraphic();
+    this.createProgressBar(); // inscribed on the pot's front face
     this.createPlant(); // in front of the pot
-    this.createProgressBar();
     this.createWateringCan(); // top layer — always in front
     this.createHint();
   }
@@ -163,13 +165,15 @@ export class WindowsillScene extends Phaser.Scene {
   }
 
   private createProgressBar(): void {
+    const cy = BAR.bottomY - BAR.h / 2;
     this.barBg = this.add
-      .rectangle(BAR.x, BAR.y, BAR.w, BAR.h, COLORS.sillWoodDark, 0.6)
-      .setStrokeStyle(1, 0x000000, 0.25);
+      .rectangle(BAR.x, cy, BAR.w, BAR.h, 0x2a1208, 0.45)
+      .setStrokeStyle(1, 0x000000, 0.35);
+    // Pinned at the bottom — scaleY goes 0 → 1 as the plant fills up.
     this.barFill = this.add
-      .rectangle(BAR.x - BAR.w / 2 + 1, BAR.y, BAR.w - 2, BAR.h - 2, COLORS.water)
-      .setOrigin(0, 0.5)
-      .setScale(0, 1);
+      .rectangle(BAR.x, BAR.bottomY - 1, BAR.w - 2, BAR.h - 2, COLORS.water, 0.85)
+      .setOrigin(0.5, 1)
+      .setScale(1, 0);
   }
 
   private createHint(): void {
@@ -240,7 +244,7 @@ export class WindowsillScene extends Phaser.Scene {
       return;
     }
     const p = stageProgress(this.plant);
-    this.barFill.setScale(p, 1);
+    this.barFill.setScale(1, p);
   }
 
   private updateHint(): void {
