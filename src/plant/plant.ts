@@ -19,7 +19,7 @@ export type PlantState = {
 };
 
 /** How many seconds of watering it takes to fully grow (growth 0 → 1). */
-export const SECONDS_TO_FULL_GROWTH = 25;
+export const SECONDS_TO_FULL_GROWTH = 12;
 
 /** Growth thresholds at which each visual stage appears. */
 export const STAGE_THRESHOLDS: readonly number[] = [0, 0.15, 0.4, 0.7, 1.0];
@@ -59,4 +59,19 @@ export function tickPlant(input: TickInput): PlantState {
 
 export function isFullyGrown(state: PlantState): boolean {
   return state.growth >= 1;
+}
+
+/**
+ * Fraction (0..1) of the way from the current stage's threshold to the
+ * next stage's threshold. At the final stage this is always 1 — there is
+ * no "next stage" to progress toward.
+ */
+export function stageProgress(state: PlantState): number {
+  const stage = state.stage;
+  if (stage >= STAGE_THRESHOLDS.length - 1) {
+    return 1;
+  }
+  const lo = STAGE_THRESHOLDS[stage];
+  const hi = STAGE_THRESHOLDS[stage + 1];
+  return Math.min(1, Math.max(0, (state.growth - lo) / (hi - lo)));
 }

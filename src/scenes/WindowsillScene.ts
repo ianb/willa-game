@@ -11,7 +11,12 @@
  */
 
 import Phaser from "phaser";
-import { initialPlant, tickPlant, type PlantState } from "../plant/plant.ts";
+import {
+  initialPlant,
+  stageProgress,
+  tickPlant,
+  type PlantState,
+} from "../plant/plant.ts";
 import {
   COLORS,
   drawPlant,
@@ -27,6 +32,15 @@ import {
 
 const CAN_HOME = { x: 670, y: 455 };
 const POUR_DISTANCE = 110;
+const POUR_TILT = -0.35; // radians; negative tips the spout downward
+const TILT_LERP = 0.18; // 0..1 — higher = snappier tilt response
+
+const BAR = {
+  x: POT.centerX,
+  y: 525,
+  w: 90,
+  h: 6,
+} as const;
 
 export class WindowsillScene extends Phaser.Scene {
   private plant: PlantState = initialPlant();
@@ -34,6 +48,8 @@ export class WindowsillScene extends Phaser.Scene {
   private can?: Phaser.GameObjects.Container;
   private droplets?: Phaser.GameObjects.Particles.ParticleEmitter;
   private hint?: Phaser.GameObjects.Text;
+  private barBg?: Phaser.GameObjects.Rectangle;
+  private barFill?: Phaser.GameObjects.Rectangle;
   private isDragging = false;
 
   constructor() {
@@ -41,11 +57,14 @@ export class WindowsillScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.drawBackground();
-    this.drawForeground();
-    this.createPlant();
-    this.createWateringCan();
-    this.createDroplets();
+    // Layer order matters — earlier objects draw behind later ones.
+    this.drawSkyAndSun();
+    this.drawWindowAndSill();
+    this.createDroplets(); // behind the pot — water disappears into it
+    this.drawPotGraphic();
+    this.createPlant(); // in front of the pot
+    this.createProgressBar();
+    this.createWateringCan(); // top layer — always in front
     this.createHint();
   }
 
@@ -57,26 +76,26 @@ export class WindowsillScene extends Phaser.Scene {
     if (this.plant.stage !== wasStage && this.plantGraphics) {
       drawPlant(this.plantGraphics, this.plant.stage);
     }
+    this.updateCanTilt(watering);
     this.updateDroplets(watering);
+    this.updateProgressBar();
     this.updateHint();
   }
 
   // ---- setup helpers --------------------------------------------------
 
-  private drawBackground(): void {
-    const sky = this.add.graphics();
-    drawSky(sky);
-    const sun = this.add.graphics();
-    drawSun(sun);
+  private drawSkyAndSun(): void {
+    drawSky(this.add.graphics());
+    drawSun(this.add.graphics());
   }
 
-  private drawForeground(): void {
-    const frame = this.add.graphics();
-    drawWindowFrame(frame);
-    const sill = this.add.graphics();
-    drawSill(sill);
-    const pot = this.add.graphics();
-    drawPot(pot);
+  private drawWindowAndSill(): void {
+    drawWindowFrame(this.add.graphics());
+    drawSill(this.add.graphics());
+  }
+
+  private drawPotGraphic(): void {
+    drawPot(this.add.graphics());
   }
 
   private createPlant(): void {
@@ -105,6 +124,7 @@ export class WindowsillScene extends Phaser.Scene {
         targets: can,
         x: CAN_HOME.x,
         y: CAN_HOME.y,
+        rotation: 0,
         duration: 350,
         ease: "Sine.easeOut",
       });
@@ -142,6 +162,16 @@ export class WindowsillScene extends Phaser.Scene {
     return key;
   }
 
+  private createProgressBar(): void {
+    this.barBg = this.add
+      .rectangle(BAR.x, BAR.y, BAR.w, BAR.h, COLORS.sillWoodDark, 0.6)
+      .setStrokeStyle(1, 0x000000, 0.25);
+    this.barFill = this.add
+      .rectangle(BAR.x - BAR.w / 2 + 1, BAR.y, BAR.w - 2, BAR.h - 2, COLORS.water)
+      .setOrigin(0, 0.5)
+      .setScale(0, 1);
+  }
+
   private createHint(): void {
     this.hint = this.add
       .text(400, 555, "drag the watering can over the seed", {
@@ -155,14 +185,33 @@ export class WindowsillScene extends Phaser.Scene {
 
   // ---- per-frame helpers ----------------------------------------------
 
+  private currentSpoutTip(): { x: number; y: number } {
+    if (!this.can) {
+      return { x: 0, y: 0 };
+    }
+    return spoutTip(this.can.x, this.can.y, this.can.rotation);
+  }
+
   private isPouringOnPlant(): boolean {
     if (!this.isDragging || !this.can) {
       return false;
     }
-    const tip = spoutTip(this.can.x, this.can.y);
+    const tip = this.currentSpoutTip();
     const dx = tip.x - POT.centerX;
     const dy = tip.y - POT.soilY;
     return Math.hypot(dx, dy) < POUR_DISTANCE;
+  }
+
+  private updateCanTilt(watering: boolean): void {
+    if (!this.can) {
+      return;
+    }
+    const target = watering ? POUR_TILT : 0;
+    this.can.rotation = Phaser.Math.Linear(
+      this.can.rotation,
+      target,
+      TILT_LERP,
+    );
   }
 
   private updateDroplets(watering: boolean): void {
@@ -170,7 +219,7 @@ export class WindowsillScene extends Phaser.Scene {
       return;
     }
     if (watering) {
-      const tip = spoutTip(this.can.x, this.can.y);
+      const tip = this.currentSpoutTip();
       this.droplets.setPosition(tip.x, tip.y);
       if (!this.droplets.emitting) {
         this.droplets.start();
@@ -178,6 +227,20 @@ export class WindowsillScene extends Phaser.Scene {
     } else if (this.droplets.emitting) {
       this.droplets.stop();
     }
+  }
+
+  private updateProgressBar(): void {
+    if (!this.barFill || !this.barBg) {
+      return;
+    }
+    if (this.plant.stage >= 4) {
+      // Hide the bar at full bloom.
+      this.barBg.setVisible(false);
+      this.barFill.setVisible(false);
+      return;
+    }
+    const p = stageProgress(this.plant);
+    this.barFill.setScale(p, 1);
   }
 
   private updateHint(): void {

@@ -256,7 +256,22 @@ export function makeWateringCan(
   return container;
 }
 
-/** World-space position of the watering can's spout tip, given the can's center. */
-export function spoutTip(canX: number, canY: number): { x: number; y: number } {
-  return { x: canX - 45, y: canY - 22 };
+/**
+ * World-space position of the watering can's spout tip, given the can's
+ * center and its current rotation (radians). The spout sits at local
+ * (-45, -22) inside the can container.
+ */
+export function spoutTip(
+  canX: number,
+  canY: number,
+  rotation = 0,
+): { x: number; y: number } {
+  const localX = -45;
+  const localY = -22;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return {
+    x: canX + localX * cos - localY * sin,
+    y: canY + localX * sin + localY * cos,
+  };
 }

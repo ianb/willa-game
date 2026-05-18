@@ -4,6 +4,7 @@ import {
   isFullyGrown,
   SECONDS_TO_FULL_GROWTH,
   stageForGrowth,
+  stageProgress,
   tickPlant,
 } from "./plant.ts";
 
@@ -72,13 +73,40 @@ describe("tickPlant", () => {
     expect(next.stage).toBe(4);
   });
 
-  it("reaches full growth in exactly SECONDS_TO_FULL_GROWTH seconds", () => {
+  it("reaches full growth in SECONDS_TO_FULL_GROWTH seconds (or just after)", () => {
     let p = initialPlant();
-    for (let i = 0; i < SECONDS_TO_FULL_GROWTH * 10; i++) {
+    // Use one extra iteration to absorb floating-point accumulation error.
+    const iterations = SECONDS_TO_FULL_GROWTH * 10 + 1;
+    for (let i = 0; i < iterations; i++) {
       p = tickPlant({ state: p, dt: 0.1, isWatering: true });
     }
-    expect(p.growth).toBeCloseTo(1);
+    expect(p.growth).toBe(1);
     expect(isFullyGrown(p)).toBe(true);
+  });
+});
+
+describe("stageProgress", () => {
+  it("is 0 at the start of a stage", () => {
+    expect(stageProgress({ totalWatered: 0, growth: 0, stage: 0 })).toBe(0);
+    expect(stageProgress({ totalWatered: 0, growth: 0.15, stage: 1 })).toBe(0);
+  });
+
+  it("is 1 right before crossing into the next stage", () => {
+    // growth just below stage-1 threshold (0.15) → close to 1 within stage 0.
+    expect(
+      stageProgress({ totalWatered: 0, growth: 0.149, stage: 0 }),
+    ).toBeCloseTo(0.149 / 0.15);
+  });
+
+  it("is halfway between stage thresholds", () => {
+    // stage 1: 0.15..0.40. halfway is 0.275.
+    expect(
+      stageProgress({ totalWatered: 0, growth: 0.275, stage: 1 }),
+    ).toBeCloseTo(0.5);
+  });
+
+  it("clamps to 1 at the final stage", () => {
+    expect(stageProgress({ totalWatered: 0, growth: 1, stage: 4 })).toBe(1);
   });
 });
 
