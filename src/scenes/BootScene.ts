@@ -10,7 +10,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image("pot", "assets/sprites/pot-1.png");
+    this.load.image("pot", "assets/sprites/pot-3.png");
   }
 
   create(): void {
