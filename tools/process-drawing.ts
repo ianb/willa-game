@@ -173,16 +173,47 @@ export function despeckle(
   }
 }
 
+/**
+ * Flat-field correction. Divides each RGB channel of `pixels` by a per-pixel
+ * estimate of the background, normalising uneven lighting to a uniform white.
+ *
+ * The background is the slow-varying lighting on the paper (e.g. a heavily
+ * blurred version of the input). The pot/drawing stays dark because it's
+ * already much darker than its local background; only the ambient gradient
+ * gets lifted toward white.
+ *
+ * Operates in place on `pixels`. Alpha is untouched.
+ */
+export function flatFieldCorrect(
+  pixels: Uint8Array | Buffer,
+  background: Uint8Array | Buffer,
+): void {
+  for (let i = 0; i < pixels.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      // Guard against divide-by-tiny on near-black background pixels.
+      const bg = Math.max(background[i + c], 32);
+      const corrected = (pixels[i + c] * 255) / bg;
+      pixels[i + c] = corrected >= 255 ? 255 : Math.round(corrected);
+    }
+  }
+}
+
 // ---- Image I/O (sharp-backed) ---------------------------------------------
 
 export type ProcessOptions = KeyOptions & {
   /** Pixels of padding to add around the cropped content. */
   padding: number;
+  /**
+   * Whether to apply flat-field correction (estimate and divide out a
+   * smooth background). Helps when the photo has uneven lighting.
+   */
+  flatten: boolean;
 };
 
 export const DEFAULT_PROCESS_OPTIONS: ProcessOptions = {
   ...DEFAULT_KEY_OPTIONS,
   padding: 8,
+  flatten: true,
 };
 
 export type ProcessResult = {
@@ -203,6 +234,18 @@ export async function processDrawing(
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width, height } = info;
+
+  if (opts.flatten) {
+    // Estimate the smooth background by heavily blurring the image, then
+    // divide it out. The sigma scales with image size — big enough to span
+    // the drawing so the drawing itself dilutes into the estimate.
+    const sigma = Math.max(40, Math.min(width, height) / 4);
+    const bg = await sharp(data, { raw: { width, height, channels: 4 } })
+      .blur(sigma)
+      .raw()
+      .toBuffer();
+    flatFieldCorrect(data, bg);
+  }
 
   applyAlphaKey(data, opts);
   // Two passes of despeckle: one kills lone noise pixels, the next kills
@@ -269,6 +312,9 @@ function parseCli(argv: string[]): CliArgs {
         break;
       case "--force":
         force = true;
+        break;
+      case "--no-flatten":
+        opts.flatten = false;
         break;
       default:
         inputs.push(a);

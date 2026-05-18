@@ -6,6 +6,7 @@ import {
   despeckle,
   expandBounds,
   findContentBounds,
+  flatFieldCorrect,
   pixelDarkness,
 } from "./process-drawing.ts";
 
@@ -177,6 +178,38 @@ describe("despeckle", () => {
     const out = alphasOf(pixels, w, h);
     expect(out[1][1]).toBe(255);
     expect(out[2][2]).toBe(255);
+  });
+});
+
+describe("flatFieldCorrect", () => {
+  it("brightens a dim-but-uniform image back toward white", () => {
+    // Two pixels: a dim background pixel (gray 170) and a dim "stroke" (50).
+    // Local background is 170 for both.
+    const pixels = new Uint8Array([170, 170, 170, 255, 50, 50, 50, 255]);
+    const bg = new Uint8Array([170, 170, 170, 0, 170, 170, 170, 0]);
+    flatFieldCorrect(pixels, bg);
+    // Background pixel should normalise to ~255.
+    expect(pixels[0]).toBe(255);
+    // Dark stroke should brighten proportionally but still be much darker.
+    expect(pixels[4]).toBeLessThan(100);
+    expect(pixels[4]).toBeGreaterThan(60);
+  });
+
+  it("preserves dark strokes against a darker local background", () => {
+    // Stroke pixel (50,50,50) on a background estimate of (200,200,200).
+    const pixels = new Uint8Array([50, 50, 50, 255]);
+    const bg = new Uint8Array([200, 200, 200, 0]);
+    flatFieldCorrect(pixels, bg);
+    // 50 * 255 / 200 = 63.75 → 64
+    expect(pixels[0]).toBe(64);
+  });
+
+  it("guards against divide-by-tiny on near-black background", () => {
+    const pixels = new Uint8Array([100, 100, 100, 255]);
+    const bg = new Uint8Array([0, 0, 0, 0]);
+    flatFieldCorrect(pixels, bg);
+    // bg clamped to 32 → 100 * 255 / 32 = 796 → clamped to 255.
+    expect(pixels[0]).toBe(255);
   });
 });
 
