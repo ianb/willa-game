@@ -75,45 +75,33 @@ export function drawSill(g: Phaser.GameObjects.Graphics): void {
   g.fillRect(0, 500, W, H - 500);
 }
 
+// Pot geometry — these match the hand-drawn "pot" sprite as it's
+// placed in the scene. Other code (plant base, progress bar, watering
+// detection) reads from POT, so changing the sprite means adjusting
+// these values until things line up visually.
 const POT_CENTER_X = 400;
-const POT_TOP_Y = 410;
-const POT_BOTTOM_Y = 480;
-const POT_TOP_HALF_W = 55;
-const POT_BOTTOM_HALF_W = 42;
-const POT_RIM_HEIGHT = 10;
+const POT_DISPLAY = {
+  width: 140,
+  height: 156,
+  // Vertical center of the sprite when placed in the scene.
+  centerY: 410,
+  // Fraction of the sprite's height where the soil/rim line sits
+  // (eyeballed from the artwork — top ~20% is the rim).
+  soilFromTop: 0.22,
+} as const;
+
+const POT_TOP_Y = POT_DISPLAY.centerY - POT_DISPLAY.height / 2;
+const POT_BOTTOM_Y = POT_DISPLAY.centerY + POT_DISPLAY.height / 2;
 
 export const POT = {
   centerX: POT_CENTER_X,
-  soilY: POT_TOP_Y + POT_RIM_HEIGHT - 2,
+  centerY: POT_DISPLAY.centerY,
+  displayW: POT_DISPLAY.width,
+  displayH: POT_DISPLAY.height,
+  topY: POT_TOP_Y,
+  bottomY: POT_BOTTOM_Y,
+  soilY: POT_TOP_Y + POT_DISPLAY.height * POT_DISPLAY.soilFromTop,
 };
-
-export function drawPot(g: Phaser.GameObjects.Graphics): void {
-  // Body (trapezoid)
-  g.fillStyle(COLORS.potMain, 1);
-  g.beginPath();
-  g.moveTo(POT_CENTER_X - POT_TOP_HALF_W, POT_TOP_Y);
-  g.lineTo(POT_CENTER_X + POT_TOP_HALF_W, POT_TOP_Y);
-  g.lineTo(POT_CENTER_X + POT_BOTTOM_HALF_W, POT_BOTTOM_Y);
-  g.lineTo(POT_CENTER_X - POT_BOTTOM_HALF_W, POT_BOTTOM_Y);
-  g.closePath();
-  g.fillPath();
-  // Rim
-  g.fillStyle(COLORS.potRim, 1);
-  g.fillRect(
-    POT_CENTER_X - POT_TOP_HALF_W,
-    POT_TOP_Y,
-    POT_TOP_HALF_W * 2,
-    POT_RIM_HEIGHT,
-  );
-  // Soil
-  g.fillStyle(COLORS.soil, 1);
-  g.fillRect(
-    POT_CENTER_X - (POT_TOP_HALF_W - 4),
-    POT_TOP_Y + POT_RIM_HEIGHT - 2,
-    (POT_TOP_HALF_W - 4) * 2,
-    6,
-  );
-}
 
 /**
  * Draw the plant in its current stage onto the given Graphics object.

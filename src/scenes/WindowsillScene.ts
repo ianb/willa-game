@@ -20,7 +20,6 @@ import {
 import {
   COLORS,
   drawPlant,
-  drawPot,
   drawSill,
   drawSky,
   drawSun,
@@ -39,9 +38,9 @@ const TILT_LERP = 0.18; // 0..1 — higher = snappier tilt response
 // from the bottom up as the plant progresses through its current stage.
 const BAR = {
   x: POT.centerX,
-  bottomY: 475, // just above the pot's bottom edge
-  w: 14,
-  h: 48, // fits inside the pot body (rim ends at y=420, bottom at y=480)
+  bottomY: POT.bottomY - 12, // just above the pot's bottom edge
+  w: 18,
+  h: 70, // fits inside the pot body (below the rim, above the bottom)
 } as const;
 
 export class WindowsillScene extends Phaser.Scene {
@@ -97,7 +96,9 @@ export class WindowsillScene extends Phaser.Scene {
   }
 
   private drawPotGraphic(): void {
-    drawPot(this.add.graphics());
+    this.add
+      .image(POT.centerX, POT.centerY, "pot")
+      .setDisplaySize(POT.displayW, POT.displayH);
   }
 
   private createPlant(): void {
