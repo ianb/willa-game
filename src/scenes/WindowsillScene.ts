@@ -108,8 +108,16 @@ export class WindowsillScene extends Phaser.Scene {
 
   private createWateringCan(): void {
     const can = makeWateringCan(this, CAN_HOME.x, CAN_HOME.y);
+    // Container hit areas are tricky: with the default container origin of
+    // (0.5, 0.5), Phaser shifts the incoming pointer-local coords by
+    // (width*originX, height*originY) before calling Contains. The net
+    // effect is that the rect's (x, y) acts as a small *bias* from the
+    // container's center, and width/height set the full hit-area size.
+    // So Rectangle(-10, -10, 100, 80) means "centered slightly upper-left
+    // of the container, 100×80 in size" — generous enough to cover the
+    // spout, handle, and body together.
     can.setInteractive(
-      new Phaser.Geom.Rectangle(-45, -25, 90, 50),
+      new Phaser.Geom.Rectangle(-10, -10, 100, 80),
       Phaser.Geom.Rectangle.Contains,
     );
     this.input.setDraggable(can);
