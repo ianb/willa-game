@@ -50,7 +50,7 @@ export class WindowsillScene extends Phaser.Scene {
   private can?: Phaser.GameObjects.Container;
   private droplets?: Phaser.GameObjects.Particles.ParticleEmitter;
   private hint?: Phaser.GameObjects.Text;
-  private barBg?: Phaser.GameObjects.Rectangle;
+  private barBg?: Phaser.GameObjects.Graphics;
   private barFill?: Phaser.GameObjects.Rectangle;
   private isDragging = false;
 
@@ -165,15 +165,30 @@ export class WindowsillScene extends Phaser.Scene {
   }
 
   private createProgressBar(): void {
-    const cy = BAR.bottomY - BAR.h / 2;
-    this.barBg = this.add
-      .rectangle(BAR.x, cy, BAR.w, BAR.h, 0x2a1208, 0.45)
-      .setStrokeStyle(1, 0x000000, 0.35);
-    // Pinned at the bottom — scaleY goes 0 → 1 as the plant fills up.
+    const radius = BAR.w / 2; // fully rounded ends
+    const left = BAR.x - BAR.w / 2;
+    const top = BAR.bottomY - BAR.h;
+
+    // Background — a rounded rect drawn with Graphics.
+    this.barBg = this.add.graphics();
+    this.barBg.fillStyle(0x2a1208, 0.45);
+    this.barBg.fillRoundedRect(left, top, BAR.w, BAR.h, radius);
+    this.barBg.lineStyle(1, 0x000000, 0.35);
+    this.barBg.strokeRoundedRect(left, top, BAR.w, BAR.h, radius);
+
+    // Geometry mask matching the bg shape — clips the fill so it appears
+    // to live inside the rounded bar.
+    const maskShape = this.make.graphics({ x: 0, y: 0 }, false);
+    maskShape.fillStyle(0xffffff);
+    maskShape.fillRoundedRect(left, top, BAR.w, BAR.h, radius);
+
+    // Fill — a plain rectangle that scales from the bottom up. Cheap and
+    // animation-friendly; the mask gives it the rounded silhouette.
     this.barFill = this.add
-      .rectangle(BAR.x, BAR.bottomY - 1, BAR.w - 2, BAR.h - 2, COLORS.water, 0.85)
+      .rectangle(BAR.x, BAR.bottomY, BAR.w, BAR.h, COLORS.water, 0.85)
       .setOrigin(0.5, 1)
       .setScale(1, 0);
+    this.barFill.setMask(maskShape.createGeometryMask());
   }
 
   private createHint(): void {
