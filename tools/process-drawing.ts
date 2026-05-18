@@ -17,10 +17,15 @@
  * and the cropping without involving sharp / actual image I/O.
  */
 
+import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import sharp from "sharp";
+
+const execFileAsync = promisify(execFile);
 
 // ---- Pure logic ------------------------------------------------------------
 
@@ -223,17 +228,52 @@ export type ProcessResult = {
   croppedFrom: Bounds;
 };
 
+/**
+ * Convert a HEIC/HEIF file to a temp JPEG via macOS's built-in `sips`.
+ * The sharp + libheif build in npm ships without an HEVC decoder, so
+ * iPhone HEIC files would otherwise fail. Returns the temp file path;
+ * caller is responsible for deleting it.
+ */
+async function heicToTempJpeg(inputPath: string): Promise<string> {
+  const tmp = path.join(
+    os.tmpdir(),
+    `willa-art-${Date.now()}-${path.basename(inputPath)}.jpg`,
+  );
+  await execFileAsync("sips", ["-s", "format", "jpeg", inputPath, "--out", tmp]);
+  return tmp;
+}
+
+async function readImageAsRgba(
+  inputPath: string,
+): Promise<{ data: Buffer; width: number; height: number }> {
+  const ext = path.extname(inputPath).toLowerCase();
+  const needsHeicConversion = ext === ".heic" || ext === ".heif";
+  let pathToRead = inputPath;
+  let tempPath: string | null = null;
+  if (needsHeicConversion) {
+    tempPath = await heicToTempJpeg(inputPath);
+    pathToRead = tempPath;
+  }
+  try {
+    const { data, info } = await sharp(pathToRead)
+      .rotate() // honour EXIF orientation
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height };
+  } finally {
+    if (tempPath) {
+      await fs.unlink(tempPath).catch(() => undefined);
+    }
+  }
+}
+
 export async function processDrawing(
   inputPath: string,
   outputPath: string,
   opts: ProcessOptions = DEFAULT_PROCESS_OPTIONS,
 ): Promise<ProcessResult> {
-  const img = sharp(inputPath).rotate(); // honour EXIF orientation
-  const { data, info } = await img
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width, height } = info;
+  const { data, width, height } = await readImageAsRgba(inputPath);
 
   if (opts.flatten) {
     // Estimate the smooth background by heavily blurring the image, then
@@ -329,7 +369,7 @@ async function collectInputs(explicit: string[]): Promise<string[]> {
   if (explicit.length > 0) {
     return explicit;
   }
-  const dir = "art-source";
+  const dir = "incoming-assets";
   try {
     const entries = await fs.readdir(dir);
     return entries
@@ -359,7 +399,7 @@ async function main(): Promise<void> {
   const files = await collectInputs(inputs);
   if (files.length === 0) {
     console.info(
-      "No input images. Drop photos into art-source/ or pass paths as args.",
+      "No input images. Drop photos into incoming-assets/ or pass paths as args.",
     );
     return;
   }

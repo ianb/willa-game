@@ -44,7 +44,7 @@ willa-game/
 │       └── plant.test.ts       Vitest unit tests for the above
 ├── docs/
 │   └── design.md           Game design document
-├── art-source/             Original photos of paper drawings (input to npm run art)
+├── incoming-assets/             Original photos of paper drawings (input to npm run art)
 ├── raw-assets/             Cleaned PNG sprites (input to AssetPack)
 ├── public/assets/          AssetPack output (gitignored, served at /assets/)
 ├── tools/
@@ -70,7 +70,7 @@ that's where the actual rules of the game live.
 | `npm run dev` | Process assets once, then start the Vite dev server |
 | `npm run build` | Process assets, typecheck, then produce a `dist/` build |
 | `npm run preview` | Serve the production build locally |
-| `npm run art` | Turn photos in `art-source/` into clean PNGs in `raw-assets/sprites/` |
+| `npm run art` | Turn photos in `incoming-assets/` into clean PNGs in `raw-assets/sprites/` |
 | `npm run assets` | Run AssetPack one-shot |
 | `npm run assets:watch` | Watch `raw-assets/` and re-process on change |
 | `npm run typecheck` | `tsc --noEmit` |
@@ -94,16 +94,18 @@ The workflow:
    sharpie works best (high contrast). Pencil is OK but thin lines may
    come out faint.
 2. Photograph it from roughly directly above, in even light, with the
-   paper filling the frame. iPhone defaults (HEIC) work fine.
-3. Drop the photo into `art-source/`.
+   paper filling the frame. iPhone defaults (HEIC) work fine on macOS —
+   the pipeline shells out to the system `sips` to decode HEVC-encoded
+   HEIC, since the bundled libheif build doesn't include the decoder.
+3. Drop the photo into `incoming-assets/`.
 4. Run `npm run art`.
 
 The script writes a transparent-background PNG to `raw-assets/sprites/`,
-named after the input (`art-source/cat.heic` → `raw-assets/sprites/cat.png`).
+named after the input (`incoming-assets/cat.heic` → `raw-assets/sprites/cat.png`).
 AssetPack then picks it up on the next `npm run dev` or `npm run build`.
 
 ```bash
-npm run art                        # process everything in art-source/
+npm run art                        # process everything in incoming-assets/
 npm run art -- path/to/photo.jpg   # process a single file
 npm run art -- --force             # reprocess even if the output is fresh
 npm run art -- --low 0.06 --high 0.35  # tune the keying thresholds

@@ -40,7 +40,7 @@ should be resolved before staging — don't rely on the hook to catch them.
 - **No assets required to run.** Procedural drawing (see
   `src/scenes/draw.ts`) is the fallback while real art is being made.
 - **The art pipeline lives at `tools/process-drawing.ts`.** Photos go in
-  `art-source/`, cleaned PNGs come out in `raw-assets/sprites/`.
+  `incoming-assets/`, cleaned PNGs come out in `raw-assets/sprites/`.
 
 ## See also
 
